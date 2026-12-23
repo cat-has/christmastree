@@ -21,7 +21,8 @@
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 body{overflow:hidden;background:#0b1038;color:#fff6dc;font:500 15px/1.4 Nunito,system-ui,sans-serif}
-canvas{display:block;touch-action:none}
+html{overflow:hidden}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 header{position:fixed;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;pointer-events:none;text-shadow:0 2px 8px #000}
 h1{font:400 clamp(28px,6vw,48px)/1.3 Pacifico,cursive;color:#ffd35a}
 header p{max-width:30ch}
@@ -84,16 +85,16 @@ dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;bo
    <div id="count"></div>
   </section>
   <section class="glass" id="moreSheet" aria-label="Settings" hidden>
-   <h2>Tree</h2>
-   <div class="row"><button id="rot" class="switch" aria-pressed="true">Auto-rotate</button><button id="glow" class="switch" aria-pressed="true">Glow</button>
-   <button id="day" class="switch" aria-pressed="false">Day mode</button><button id="calm" class="switch" aria-pressed="false">Less motion</button>
-   <select id="theme" aria-label="Color theme"><option>Classic</option><option>Rainbow Parol</option><option>Soft Pastel</option><option>Gold &amp; Red</option></select>
-   <select id="quality" aria-label="Quality"><option>High</option><option>Medium</option><option>Low</option></select></div>
    <h2>Music</h2>
    <div id="song" aria-live="polite"></div>
    <div class="music"><span id="now">0:00</span><input id="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Song progress" disabled><span id="dur">0:00</span></div>
    <div class="row three"><button id="prev" aria-label="Previous song">⏮</button><button id="next" aria-label="Next song">⏭</button><button id="mute" class="switch" aria-pressed="false">Mute</button></div>
    <label class="music">🔊 <input id="vol" type="range" min="0" max="1" step=".01" value=".4" aria-label="Volume"><span id="volText">40%</span></label>
+   <h2>Tree</h2>
+   <div class="row"><button id="rot" class="switch" aria-pressed="true">Auto-rotate</button><button id="glow" class="switch" aria-pressed="true">Glow</button>
+   <button id="day" class="switch" aria-pressed="false">Day mode</button><button id="calm" class="switch" aria-pressed="false">Less motion</button>
+   <select id="theme" aria-label="Color theme"><option>Classic</option><option>Rainbow Parol</option><option>Soft Pastel</option><option>Gold &amp; Red</option></select>
+   <select id="quality" aria-label="Quality"><option>High</option><option>Medium</option><option>Low</option></select></div>
    <button id="help">How to use</button>
    <small>Keys: Space rotation, R reset, M mute, F fullscreen, arrows turn, + and − zoom, S shakes, P lights the parol</small>
   </section>
@@ -108,19 +109,21 @@ dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;bo
 </div>
 <script>
 const $=id=>document.getElementById(id);
-/* MUSIC: MP3 files in the music/ folder */
+/* MUSIC: Mixkit tracks (Mixkit Stock Music Free License), next to index.html.
+   gain evens out loudness between recordings. */
 const songs=[
- {name:'Christmas Lights',src:'music/christmas-lights.mp3'},
- {name:'Winter Dream',src:'music/winter-dream.mp3'},
- {name:'Cozy Christmas',src:'music/cozy-christmas.mp3'},
- {name:'Snowfall',src:'music/snowfall.mp3'},
- {name:'Holiday Spirit',src:'music/holiday-spirit.mp3'}
+ {name:'Holiday / Seasonal 3 · Diego Nava',src:'mixkit-holiday-seasonal-3-510.mp3',gain:.35},
+ {name:'Our Journey · Michael Ramir C.',src:'mixkit-our-journey-1073.mp3',gain:1},
+ {name:'December Treats · Michael Ramir C.',src:'mixkit-december-treats-867.mp3',gain:.8},
+ {name:'Holidays 2 · Grigoriy Nuzhny',src:'mixkit-holidays-2-691.mp3',gain:.5},
+ {name:'Tinsel and Mistletoe · Ahjay Stelino',src:'mixkit-tinsel-and-mistletoe-93.mp3',gain:.4}
 ];
-let si=0,playing=false,fails=0;const audio=new Audio();audio.preload='none';audio.volume=.4;
+let si=0,playing=false,fails=0;const audio=new Audio();audio.preload='none';
+const applyVol=()=>audio.volume=$('vol').value*songs[si].gain;
 const fmt=x=>isFinite(x)?Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0'):'0:00';
 const state=on=>{playing=on;$('play').textContent=on?'Pause':'Play music';$('play').setAttribute('aria-pressed',on)};
 function progress(){const d=audio.duration||0;$('seek').value=d?audio.currentTime/d*100:0;$('seek').disabled=!d;$('now').textContent=fmt(audio.currentTime);$('dur').textContent=fmt(d)}
-function load(i){si=(i+songs.length)%songs.length;audio.src=songs[si].src;$('song').textContent='🎵 '+songs[si].name;progress()}
+function load(i){si=(i+songs.length)%songs.length;audio.src=songs[si].src;applyVol();$('song').textContent='🎵 '+songs[si].name;progress()}
 function start(){state(true);audio.play().catch(e=>{if(e.name=='NotAllowedError')state(false)})}
 $('play').onclick=()=>{if(playing){state(false);audio.pause()}else{fails=0;if(audio.error)load(si);start()}};
 const skip=d=>{load(si+d);if(playing)start()};
@@ -131,7 +134,7 @@ audio.onerror=()=>{const bad=songs[si].name;if(playing&&++fails<songs.length)ski
 audio.ontimeupdate=audio.onloadedmetadata=progress;
 $('seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/100*audio.duration};
 const showVol=()=>$('volText').textContent=Math.round($('vol').value*100)+'%';
-$('vol').oninput=e=>{audio.volume=+e.target.value;showVol()};
+$('vol').oninput=()=>{applyVol();showVol()};
 load(0);
 const sheets=['wish','share','more'];
 const openSheet=n=>sheets.forEach(k=>{const on=k===n&&$(k+'Sheet').hidden;$(k+'Sheet').hidden=!on;$(k+'Tab').setAttribute('aria-expanded',on)});
@@ -244,7 +247,7 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.65,.4,.55));
 composer.addPass(new OutputPass());
 function resize(){
   const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();
-  renderer.setSize(w,h);composer.setSize(w,h);
+  renderer.setSize(w,h,false);composer.setSize(w,h);
 }
 addEventListener('resize',resize);resize();
 camera.position.set(0,6,camera.aspect<1?25:18);
@@ -329,7 +332,7 @@ let si2=0;const show=()=>{$('step').textContent=steps[si2];$('ok').textContent=s
 const tour=()=>{si2=0;show();$('tour').showModal?.()};
 $('help').onclick=tour;
 $('ok').onclick=()=>{if(++si2<4)return show();$('tour').close();prefs.seen=true;store.save()};
-if(prefs.vol!=null){$('vol').value=prefs.vol;audio.volume=+prefs.vol;showVol()}
+if(prefs.vol!=null){$('vol').value=prefs.vol;applyVol();showVol()}
 if(prefs.theme){$('theme').value=prefs.theme;theme(prefs.theme)}
 if(prefs.quality){$('quality').value=prefs.quality;quality(prefs.quality)}
 if(prefs.day)daytime(true);
