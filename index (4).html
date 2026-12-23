@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maligayang Pasko! A Filipino 3D Christmas Tree</title>
+<meta name="description" content="Spin the tree, light up the parol and celebrate a Filipino Christmas.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Maligayang Pasko! | Filipino Christmas Tree">
+<meta property="og:description" content="Interactive 3D Philippine Christmas tree with glowing parol, lights, and music. Tap the tree and enjoy!">
+<meta property="og:url" content="https://cat-has.github.io/christmastree/">
+<meta property="og:image" content="https://cat-has.github.io/christmastree/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Maligayang Pasko! | Filipino Christmas Tree">
+<meta name="twitter:description" content="Interactive 3D Philippine Christmas tree with glowing parol, lights, and music. Tap the tree and enjoy!">
+<meta name="twitter:image" content="https://cat-has.github.io/christmastree/og-image.png">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{overflow:hidden;background:#0b1038;color:#fff6dc;font:500 15px/1.4 Nunito,system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+header{position:fixed;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;pointer-events:none;text-shadow:0 2px 8px #000}
+h1{font:400 clamp(28px,6vw,48px)/1.3 Pacifico,cursive;color:#ffd35a}
+header p{max-width:30ch}
+#panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom));width:min(96vw,420px);display:flex;flex-direction:column;align-items:center;gap:4px}
+#body{width:100%;display:flex;flex-direction:column;gap:8px}
+.glass,#dock{background:#1a2260a6;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #ffffff33;border-radius:22px;box-shadow:0 8px 30px #0007}
+.glass{padding:12px;display:grid;gap:8px;max-height:48vh;overflow:auto}
+h2{font:800 16px Nunito,sans-serif;color:#ffd35a}
+.row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.music{display:flex;align-items:center;gap:8px}
+button,select,#wish{min-height:48px;border-radius:14px;font:800 14px Nunito,sans-serif}
+button,select{color:#fff;background:#ffffff1f;border:1px solid #ffffff2e;padding:6px 10px;cursor:pointer}
+select option{color:#000}
+button:hover{background:#ffffff38}button:active{transform:scale(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6fe0ff}
+.switch[aria-pressed=true],#dock button[aria-pressed=true],#dock button[aria-expanded=true]{background:#ffc531;color:#231300;box-shadow:0 0 16px #ffc531aa}
+.switch::after{content:" · Off";opacity:.7}.switch[aria-pressed=true]::after{content:" · On";opacity:1}
+#dock{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px}
+#dock button{min-height:58px;padding:4px 0;background:transparent;border:0;font-size:12px}
+#dock button::before{display:block;font-size:21px;line-height:1.3}
+#shake::before{content:"🎄"}#play::before{content:"▶️"}#play[aria-pressed=true]::before{content:"⏸️"}#wishTab::before{content:"🌟"}#shareTab::before{content:"💌"}#moreTab::before{content:"⚙️"}
+#dock #wishTab{background:linear-gradient(#e8243c,#a50d27);color:#fff}
+#dock #wishTab[aria-expanded=true]{background:#ffc531;color:#231300}
+#hang,#share{background:linear-gradient(#e8243c,#a50d27)}
+#wish{width:100%;border:2px solid #ffc531;background:#fff6dc;color:#3a1020;padding:8px 14px;font-size:16px}
+#min{min-height:32px;font-size:12px;border-radius:99px;background:#1a2260a6}
+input[type=range]{flex:1;min-width:0;height:40px;accent-color:#ffc531}
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#fff6dc;color:#3a1020;padding:10px 16px;border-radius:14px;width:max-content;max-width:88vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:5}
+#toast.on{opacity:1}
+dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;border:2px solid #ffc531;border-radius:18px;padding:20px;text-align:center}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#0b1038;transition:opacity 1s;z-index:9;text-align:center;padding:20px}
+#load.done{opacity:0;pointer-events:none}
+#load b{font-size:90px;color:#ffc531;animation:spin 2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#load b{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="load" role="status"><b aria-hidden="true">★</b><p id="msg">Hanging the parol…</p></div>
+<header>
+  <h1>Maligayang Pasko!</h1>
+  <p>In the Philippines, Christmas starts early and shines long. Tap the tree, and tap the parol for a surprise.</p>
+</header>
+<div id="toast" role="status"></div>
+<dialog id="tour"><p id="step"></p><button id="ok">Next</button></dialog>
+<div id="panel">
+ <div id="body">
+  <section class="glass" id="wishSheet" aria-label="Make a wish" hidden>
+   <h2>Hang a wish on the tree</h2>
+   <input id="wish" maxlength="40" placeholder="I wish…" aria-label="Your Christmas wish">
+   <div class="row"><button class="idea">Good health for all</button><button class="idea">A happy family</button></div>
+   <button id="hang">🌟 Hang my wish</button>
+  </section>
+  <section class="glass" id="shareSheet" aria-label="Share" hidden>
+   <h2>Share the Christmas cheer</h2>
+   <button id="share">💌 Share your tree</button>
+   <div class="row"><button id="photo">📸 Take a photo</button><button id="greet">📋 Copy greeting</button></div>
+   <div id="count"></div>
+  </section>
+  <section class="glass" id="moreSheet" aria-label="Settings" hidden>
+   <h2>Tree</h2>
+   <div class="row"><button id="rot" class="switch" aria-pressed="true">Auto-rotate</button><button id="glow" class="switch" aria-pressed="true">Glow</button>
+   <button id="day" class="switch" aria-pressed="false">Day mode</button><button id="calm" class="switch" aria-pressed="false">Less motion</button>
+   <select id="theme" aria-label="Color theme"><option>Classic</option><option>Rainbow Parol</option><option>Soft Pastel</option><option>Gold &amp; Red</option></select>
+   <select id="quality" aria-label="Quality"><option>High</option><option>Medium</option><option>Low</option></select></div>
+   <h2>Music</h2>
+   <div id="song" aria-live="polite"></div>
+   <div class="music"><button id="prev" aria-label="Previous song">⏮</button><button id="next" aria-label="Next song">⏭</button><input id="vol" type="range" min="0" max="1" step=".05" value=".4" aria-label="Volume"><button id="mute" class="switch" aria-pressed="false">Mute</button></div>
+   <button id="help">How to use</button>
+   <small>Keys: Space rotation, R reset, M mute, F fullscreen, arrows turn, + and − zoom, S shakes, P lights the parol</small>
+  </section>
+  <nav id="dock" aria-label="Controls">
+   <button id="shake">Shake</button><button id="play" aria-pressed="false">Play music</button>
+   <button id="wishTab" aria-expanded="false" aria-controls="wishSheet">Make a wish</button>
+   <button id="shareTab" aria-expanded="false" aria-controls="shareSheet">Share</button>
+   <button id="moreTab" aria-expanded="false" aria-controls="moreSheet">More</button>
+  </nav>
+ </div>
+ <button id="min" aria-expanded="true">Hide controls</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+/* MUSIC: public-domain carols played by the browser. To add your own licensed
+   recording, add {name:'Title',src:'music/file.mp3'} to this list. */
+const songs=[
+ {name:'Jingle Bells',beat:.28,n:'E4 1 E4 1 E4 2 E4 1 E4 1 E4 2 E4 1 G4 1 C4 1.5 D4 .5 E4 4 F4 1 F4 1 F4 1.5 F4 .5 F4 1 E4 1 E4 1 E4 .5 E4 .5 E4 1 D4 1 D4 1 E4 1 D4 2 G4 2'},
+ {name:'We Wish You a Merry Christmas',beat:.38,n:'G3 1 C4 1 C4 .5 D4 .5 C4 .5 B3 .5 A3 1 A3 1 A3 1 D4 1 D4 .5 E4 .5 D4 .5 C4 .5 B3 1 G3 1 G3 1 E4 1 E4 .5 F4 .5 E4 .5 D4 .5 C4 1 A3 1 G3 .5 G3 .5 A3 1 D4 1 B3 1 C4 2'},
+ {name:'Silent Night',beat:.55,n:'G4 1.5 A4 .5 G4 1 E4 3 G4 1.5 A4 .5 G4 1 E4 3 D5 2 D5 1 B4 3 C5 2 C5 1 G4 3'}
+];
+let si=0,ac,gain,timer,playing=false,voices=[];const audio=new Audio();audio.loop=true;
+const label=t=>$('song').textContent=t||songs[si].name;label();
+function stop(){clearTimeout(timer);voices.forEach(o=>o.stop());voices=[];audio.pause()}
+function start(){
+  stop();const s=songs[si];label();
+  if(s.src){audio.src=s.src;audio.volume=+$('vol').value;audio.play().catch(()=>label('Could not load '+s.name));return}
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.connect(ac.destination)}
+  ac.resume();gain.gain.value=+$('vol').value;
+  const p=s.n.split(' ');let t=ac.currentTime+.1;
+  for(let i=0;i<p.length;i+=2){
+    const midi=12*(+p[i][1]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[p[i][0]],d=p[i+1]*s.beat;
+    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=440*2**((midi-69)/12);
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.5,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(gain);o.start(t);o.stop(t+d);voices.push(o);t+=d;
+  }
+  timer=setTimeout(start,(t-ac.currentTime+1.5)*1000);
+}
+$('play').onclick=()=>{playing=!playing;playing?start():stop();$('play').textContent=playing?'Pause':'Play music';$('play').setAttribute('aria-pressed',playing)};
+const skip=d=>{si=(si+d+songs.length)%songs.length;playing?start():label()};
+$('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
+$('vol').oninput=e=>{audio.volume=+e.target.value;if(gain)gain.gain.value=+e.target.value};
+const sheets=['wish','share','more'];
+const openSheet=n=>sheets.forEach(k=>{const on=k===n&&$(k+'Sheet').hidden;$(k+'Sheet').hidden=!on;$(k+'Tab').setAttribute('aria-expanded',on)});
+sheets.forEach(k=>$(k+'Tab').onclick=()=>openSheet(k));
+addEventListener('pointerdown',e=>{if(e.target.tagName=='CANVAS')openSheet()});
+addEventListener('keydown',e=>{if(e.key=='Escape')openSheet();if(e.key=='Enter'&&e.target.id=='wish')$('hang').click()});
+document.querySelectorAll('.idea').forEach(b=>b.onclick=()=>$('wish').value=b.textContent);
+$('min').onclick=()=>{const h=$('body').hidden=!$('body').hidden;$('min').textContent=h?'Show controls':'Hide controls';$('min').setAttribute('aria-expanded',!h)};
+</script>
+<script type="module">
+const $=id=>document.getElementById(id);
+try{
+const THREE=await import('three');
+const [{OrbitControls},{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all(
+ ['controls/OrbitControls','postprocessing/EffectComposer','postprocessing/RenderPass','postprocessing/UnrealBloomPass','postprocessing/OutputPass'].map(p=>import(`three/addons/${p}.js`)));
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1038');
+const camera=new THREE.PerspectiveCamera(45,1,.1,100);
+const controls=new OrbitControls(camera,renderer.domElement);
+let rainbow=true,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+Object.assign(controls,{enableDamping:true,enablePan:false,autoRotate:!calm,autoRotateSpeed:1,minDistance:6,maxDistance:30,maxPolarAngle:1.65});
+controls.target.set(0,3.6,0);
+$('rot').setAttribute('aria-pressed',controls.autoRotate);
+scene.add(new THREE.HemisphereLight('#aebcff','#3a1f10',1.4));
+const warm=new THREE.PointLight('#ffb45a',60);warm.position.set(3,6,5);scene.add(warm);
+
+const R=(a=1)=>Math.random()*a, pick=a=>a[Math.floor(R(a.length))];
+const COLORS=['#ff3048','#ffc531','#2ea8ff','#37d67a','#ff6ad5','#ff8a1f'];
+const mat=(c,e=0)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.4,metalness:.2});
+const add=(geo,m,x=0,y=0,z=0,parent=scene)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o};
+const dot=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})();
+function points(pos,color,size){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  const p=new THREE.Points(g,new THREE.PointsMaterial({color,size,map:dot,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  p.frustumCulled=false;scene.add(p);return p;
+}
+// Tree: trunk, stacked cones and needle tips
+const tree=[];
+add(new THREE.CylinderGeometry(.4,.55,1.4,12),mat('#5a3418'),0,.3);
+add(new THREE.CylinderGeometry(5,5,.3,48),mat('#dfe6ff'),0,-.5);
+const tiers=[[3.2,2.6,1],[2.7,2.4,2.3],[2.15,2.2,3.6],[1.6,2,4.8],[1.05,1.7,5.9]];
+const needles=[];
+for(const [r,h,y] of tiers){
+  tree.push(add(new THREE.ConeGeometry(r*.92,h,32),mat('#0e5a34',.1),0,y+h/2));
+  for(let i=0;i<r*220;i++){const t=R(),a=R(6.283),q=r*(1-t);needles.push(Math.cos(a)*q,y+t*h+R(.15)-.1,Math.sin(a)*q)}
+}
+points(needles,'#1f9c55',.2);
+// Surface spot on a tier (t = height fraction)
+const spot=(i,a,t)=>{const [r,h,y]=tiers[i%5],q=r*(1-t)+.08;return [Math.cos(a)*q,y+t*h,Math.sin(a)*q]};
+const balls=[],ballGeo=new THREE.SphereGeometry(.17,16,12);
+for(let i=0;i<60;i++){
+  const b=add(ballGeo,mat(pick(COLORS),.45),...spot(i,i*2.4,.08+R(.4)));
+  b.userData={home:b.position.clone(),kick:0};balls.push(b);
+}
+const bulbs=COLORS.map(c=>{const p=[];for(let i=0;i<35;i++)p.push(...spot(i,R(6.283),R(.6)));return points(p,c,.34)});
+// Parol: five-point star in a ring, with tassels
+function parol(size,c){
+  const g=new THREE.Group(),s=new THREE.Shape();
+  for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,r=i%2?.42:1;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
+  const star=new THREE.ExtrudeGeometry(s,{depth:.2,bevelEnabled:false});star.center();
+  g.userData.core=add(star,mat(c,.9),0,0,0,g);
+  add(new THREE.TorusGeometry(1.08,.07,8,40),mat('#ffc531',.8),0,0,0,g);
+  add(new THREE.SphereGeometry(.22,12,8),mat('#fff3b0',1.2),0,0,.1,g);
+  for(const x of [-.75,.75])for(let k=0;k<3;k++)add(new THREE.ConeGeometry(.16,.4,8),mat(COLORS[k*2],.6),x,-1-k*.3,0,g);
+  g.scale.setScalar(size);scene.add(g);return g;
+}
+const top=parol(.9,'#ff3048');top.position.y=8.4;
+const floaters=[...Array(8)].map((_,i)=>{const p=parol(.45,COLORS[i%6]),a=i*.785;p.position.set(Math.cos(a)*6,2.5+i%3*1.8,Math.sin(a)*6);p.userData.y=p.position.y;return p});
+for(let i=0;i<9;i++){const a=i*.7;const x=Math.cos(a)*(3.3+i%2*.6),z=Math.sin(a)*(3.3+i%2*.6);
+  add(new THREE.BoxGeometry(.6,.5,.6),mat(COLORS[i%6],.15),x,-.1,z);add(new THREE.BoxGeometry(.64,.54,.12),mat('#ffc531',.3),x,-.1,z)}
+// Star dust and stars
+const dust=points([...Array(900)].map((_,i)=>i%3==1?R(14):R(20)-10),'#ffe9a8',.09);
+points([...Array(1200)].map((_,i)=>i%3==1?R(30):R(80)-40),'#ffffff',.12);
+// Bursts
+let bursts=[];
+function burst(at,n=50,speed=3){
+  const p=[],v=[];for(let i=0;i<n;i++){p.push(at.x,at.y,at.z);v.push(new THREE.Vector3().randomDirection().multiplyScalar(speed*(.4+R(.6))))}
+  bursts.push({o:points(p,pick(COLORS),.3),v,life:1.6});
+}
+function fireworks(){for(let i=0;i<8;i++)setTimeout(()=>burst(new THREE.Vector3(R(10)-5,6+R(5),R(10)-5),90,4),i*250);party=5}
+function shake(){shaking=1.5;balls.forEach(b=>b.userData.kick=.15+R(.25));for(let i=0;i<6;i++)burst(balls[Math.floor(R(60))].position,15,1.5)}
+let shaking=0,party=0,down=[0,0];
+const ray=new THREE.Raycaster();
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+  if(ray.intersectObject(top,true).length)return fireworks();
+  const hit=ray.intersectObjects([...balls,...tree])[0];
+  if(hit){burst(hit.point);if(hit.object.userData.home)hit.object.userData.kick=.35}
+});
+let glow=true;
+$('rot').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rot').setAttribute('aria-pressed',controls.autoRotate)};
+$('glow').onclick=()=>{glow=!glow;$('glow').setAttribute('aria-pressed',glow)};
+$('shake').onclick=shake;
+addEventListener('keydown',e=>{
+  if(e.target.tagName=='INPUT')return;
+  const k=e.key.toLowerCase(),off=camera.position.clone().sub(controls.target);
+  if(k=='arrowleft'||k=='arrowright')off.applyAxisAngle(camera.up,k=='arrowleft'?-.15:.15);
+  else if(k=='+'||k=='=')off.multiplyScalar(.9);
+  else if(k=='-')off.multiplyScalar(1.1);
+  else if(k=='s')shake(); else if(k=='p')fireworks();
+  camera.position.copy(controls.target).add(off.clampLength(6,30));
+});
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.65,.4,.55));
+composer.addPass(new OutputPass());
+function resize(){
+  const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h);composer.setSize(w,h);
+}
+addEventListener('resize',resize);resize();
+camera.position.set(0,6,camera.aspect<1?25:18);
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  shaking=Math.max(0,shaking-dt);party=Math.max(0,party-dt);
+  bulbs.forEach((b,i)=>{b.material.opacity=calm?.9:.55+.45*Math.sin(t*(party?12:2+i*.4)+i*2);if(i%2&&rainbow)b.material.color.setHSL((t*.08+i/6)%1,1,.6)});
+  balls.forEach(b=>{const u=b.userData;u.kick*=.96;b.position.copy(u.home);b.position.y+=Math.abs(Math.sin(t*12+u.home.x*3))*u.kick});
+  top.userData.core.material.emissive.setHSL(party?(t*.8)%1:.98,1,.5);
+  top.rotation.y=Math.sin(t*.6)*.4;top.rotation.z=Math.sin(t*30)*shaking*.08;
+  floaters.forEach((p,i)=>{p.position.y=p.userData.y+Math.sin(t+i)*.3;p.lookAt(camera.position)});
+  const d=dust.geometry.attributes.position;
+  for(let i=0;i<d.count;i++){let y=d.getY(i)-dt*(.4+shaking*3);d.setY(i,y<0?14:y)}
+  d.needsUpdate=true;
+  bursts=bursts.filter(b=>{
+    b.life-=dt;const p=b.o.geometry.attributes.position;
+    b.v.forEach((v,i)=>{v.y-=dt*2;p.setXYZ(i,p.getX(i)+v.x*dt,p.getY(i)+v.y*dt,p.getZ(i)+v.z*dt)});
+    p.needsUpdate=true;b.o.material.opacity=Math.max(0,b.life);
+    if(b.life>0)return true;scene.remove(b.o);b.o.geometry.dispose();b.o.material.dispose();
+  });
+  controls.update();
+  glow?composer.render():renderer.render(scene,camera);
+});
+// Extras
+const store={get(){try{return JSON.parse(localStorage.getItem('pasko'))||{}}catch{return{}}},save(){try{localStorage.setItem('pasko',JSON.stringify(prefs))}catch{}}};
+const prefs=store.get();
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),3500)};
+const facts=['Maligayang Pasko!','The parol recalls the Star of Bethlehem.','Simbang Gabi is nine dawn Masses before Christmas.','Noche Buena is the family feast on Christmas Eve.','Bibingka and puto bumbong are Simbang Gabi favorites.','San Fernando, Pampanga is famous for giant parols.','Many Filipinos start the season in September, the first “ber” month.'];
+const themes={'Classic':COLORS,'Rainbow Parol':['#ff0040','#ff9500','#ffee00','#00e070','#0090ff','#b040ff'],'Soft Pastel':['#ffb3c7','#ffe0a3','#b8e0ff','#c3f0ca','#e0c3fc','#ffd6a5'],'Gold & Red':['#ffc531','#c8102e','#ffdf80','#e8243c','#d99a00','#ff5a4a']};
+function theme(n){const c=themes[n]||COLORS;rainbow=n=='Classic'||n=='Rainbow Parol';
+  balls.forEach((b,i)=>{b.material.color.set(c[i%6]);b.material.emissive.set(c[i%6])});bulbs.forEach((b,i)=>b.material.color.set(c[i]))}
+const hemi=scene.children.find(o=>o.isHemisphereLight);
+function daytime(on){scene.background.set(on?'#6fb7e8':'#0b1038');hemi.intensity=on?3:1.4;composer.passes[1].strength=on?.1:.65;$('day').setAttribute('aria-pressed',on)}
+function quality(q){renderer.setPixelRatio(Math.min(devicePixelRatio,{High:1.75,Medium:1.25,Low:.8}[q]));composer.setPixelRatio(renderer.getPixelRatio());glow=q!='Low';$('glow').setAttribute('aria-pressed',glow);resize()}
+function still(on){calm=on;controls.autoRotate=!on;$('rot').setAttribute('aria-pressed',!on);$('calm').setAttribute('aria-pressed',on)}
+const wishes=[];
+function hang(text){
+  const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
+  g.fillStyle='#fff6dc';g.beginPath();g.roundRect?g.roundRect(0,0,512,96,48):g.rect(0,0,512,96);g.fill();
+  g.fillStyle='#8a0b20';g.font='bold 32px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,48,480);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),color:'#bbb'}));
+  const n=wishes.length,a=n*2.4;sp.position.set(Math.cos(a)*3.4,1.5+n%5*1.2,Math.sin(a)*3.4);sp.scale.set(2.7,.5,1);scene.add(sp);wishes.push(sp);
+  if(wishes.length>10){const o=wishes.shift();scene.remove(o);o.material.map.dispose();o.material.dispose()}
+}
+$('hang').onclick=()=>{const w=$('wish').value.trim();if(!w)return toast('Type a wish first.');hang(w);burst(wishes.at(-1).position);prefs.wishes=[...(prefs.wishes||[]),w].slice(-10);store.save();$('wish').value='';openSheet();toast('Wish hung! It is saved on this device.')};
+$('theme').onchange=e=>{theme(prefs.theme=e.target.value);store.save();toast(prefs.theme+' theme on')};
+$('quality').onchange=e=>{quality(prefs.quality=e.target.value);store.save()};
+$('day').onclick=()=>{daytime(prefs.day=!prefs.day);store.save()};
+$('calm').onclick=()=>{still(prefs.calm=!calm);store.save()};
+$('rot').addEventListener('click',()=>{prefs.rotate=controls.autoRotate;store.save()});
+let muted=false;const setVol=v=>{audio.volume=v;if(gain)gain.gain.value=v};
+$('mute').onclick=()=>{muted=!muted;setVol(muted?0:+$('vol').value);$('mute').setAttribute('aria-pressed',muted)};
+$('vol').addEventListener('input',()=>{muted=false;$('mute').setAttribute('aria-pressed',false);prefs.vol=$('vol').value;store.save()});
+['play','prev','next'].forEach(id=>$(id).addEventListener('click',()=>muted&&setVol(0)));
+setInterval(()=>muted&&setVol(0),200);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){audio.pause();ac?.suspend()}else if(playing){ac?.resume();if(audio.src)audio.play().catch(()=>{})}});
+const home=()=>{camera.position.set(0,6,camera.aspect<1?25:18);controls.target.set(0,3.6,0);toast('View reset')};
+addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)||e.ctrlKey||e.metaKey||$('tour').open)return;const k=e.key.toLowerCase();
+  if(k==' '){e.preventDefault();$('rot').click()}else if(k=='r')home();else if(k=='m')$('mute').click();else if(k=='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()});
+const aim=e=>ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+let lastTap=0,hover;
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;aim(e);
+  const hit=ray.intersectObjects(balls)[0];
+  if(hit){const m=hit.object.material,c=pick(COLORS);m.color.set(c);m.emissive.set(c);toast(pick(facts))}
+  else if(!ray.intersectObjects([top,...tree],true)[0]){if(e.timeStamp-lastTap<350)home();lastTap=e.timeStamp}
+});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!='mouse'||e.buttons)return;aim(e);const h=ray.intersectObjects(balls)[0]?.object;renderer.domElement.style.cursor=h?'pointer':'grab';if(h&&h!=hover)toast(facts[balls.indexOf(h)%facts.length]);hover=h});
+const url='https://cat-has.github.io/christmastree/',note='Maligayang Pasko! Light up this Filipino Christmas tree: ';
+const copy=()=>navigator.clipboard.writeText(note+url).then(()=>toast('Greeting copied'),()=>toast(note+url));
+$('greet').onclick=copy;
+$('share').onclick=()=>navigator.share?navigator.share({title:'Maligayang Pasko!',text:note,url}).catch(()=>{}):copy();
+$('photo').onclick=()=>{glow?composer.render():renderer.render(scene,camera);
+  const src=renderer.domElement,c=document.createElement('canvas');c.width=src.width;c.height=src.height;const g=c.getContext('2d'),w=c.width,h=c.height,b=Math.min(w,h)*.025;
+  g.drawImage(src,0,0);g.strokeStyle='#ffc531';g.lineWidth=b*2;g.strokeRect(0,0,w,h);g.strokeStyle='#c8102e';g.lineWidth=b/2;g.strokeRect(b*1.5,b*1.5,w-b*3,h-b*3);
+  g.fillStyle='#ffd35a';g.shadowColor='#000';g.shadowBlur=12;g.textAlign='center';g.font=`${Math.min(w*.085,h*.1)}px Pacifico,cursive`;g.fillText('Maligayang Pasko!',w/2,h-b*5);
+  c.toBlob(x=>{const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download='maligayang-pasko.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Photo saved')})};
+function countdown(){const n=new Date(),y=n.getFullYear(),today=new Date(y,n.getMonth(),n.getDate());let x=new Date(y,11,25);if(today>x)x=new Date(y+1,11,25);const d=Math.round((x-today)/864e5);$('count').textContent=d?`${d} ${d>1?'days':'day'} until Christmas`:'It’s Christmas Day!'}
+countdown();setInterval(countdown,60000);
+(function surprise(){setTimeout(()=>{if(!document.hidden&&!calm){burst(new THREE.Vector3(R(12)-6,9+R(3),R(8)-4),60,4);toast('A shooting star! Make a wish.')}surprise()},30000+R(30000))})();
+const steps=['Maligayang Pasko! Drag to turn the tree. Pinch or scroll to zoom.','Tap ornaments for surprises, and tap the big parol for fireworks.','Tap Make a wish, Share, or More to make the tree yours.','Double-tap the sky to reset your view. Press ? to see this again.'];
+let si2=0;const show=()=>{$('step').textContent=steps[si2];$('ok').textContent=si2<3?'Next':'Start'};
+const tour=()=>{si2=0;show();$('tour').showModal?.()};
+$('help').onclick=tour;
+$('ok').onclick=()=>{if(++si2<4)return show();$('tour').close();prefs.seen=true;store.save()};
+if(prefs.vol){$('vol').value=prefs.vol;setVol(+prefs.vol)}
+if(prefs.theme){$('theme').value=prefs.theme;theme(prefs.theme)}
+if(prefs.quality){$('quality').value=prefs.quality;quality(prefs.quality)}
+if(prefs.day)daytime(true);
+if(prefs.rotate===false){controls.autoRotate=false;$('rot').setAttribute('aria-pressed',false)}
+if(prefs.calm??calm)still(true);
+(prefs.wishes||[]).forEach(hang);
+if(!prefs.seen)tour();
+$('load').classList.add('done');
+}catch(err){
+  console.error(err);
+  $('msg').textContent='Sorry, the 3D tree could not start. Please check your connection and use a browser with WebGL turned on. Maligayang Pasko!';
+}
+</script>
+</body>
+</html>
