@@ -57,6 +57,7 @@ dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;bo
 #load b{font-size:90px;color:#ffc531;animation:spin 2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#load b{animation:none}}
+.row.three{grid-template-columns:repeat(3,1fr)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -90,7 +91,9 @@ dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;bo
    <select id="quality" aria-label="Quality"><option>High</option><option>Medium</option><option>Low</option></select></div>
    <h2>Music</h2>
    <div id="song" aria-live="polite"></div>
-   <div class="music"><button id="prev" aria-label="Previous song">⏮</button><button id="next" aria-label="Next song">⏭</button><input id="vol" type="range" min="0" max="1" step=".05" value=".4" aria-label="Volume"><button id="mute" class="switch" aria-pressed="false">Mute</button></div>
+   <div class="music"><span id="now">0:00</span><input id="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Song progress" disabled><span id="dur">0:00</span></div>
+   <div class="row three"><button id="prev" aria-label="Previous song">⏮</button><button id="next" aria-label="Next song">⏭</button><button id="mute" class="switch" aria-pressed="false">Mute</button></div>
+   <label class="music">🔊 <input id="vol" type="range" min="0" max="1" step=".01" value=".4" aria-label="Volume"><span id="volText">40%</span></label>
    <button id="help">How to use</button>
    <small>Keys: Space rotation, R reset, M mute, F fullscreen, arrows turn, + and − zoom, S shakes, P lights the parol</small>
   </section>
@@ -105,34 +108,31 @@ dialog{margin:auto;max-width:min(90vw,360px);background:#141a52;color:#fff6dc;bo
 </div>
 <script>
 const $=id=>document.getElementById(id);
-/* MUSIC: public-domain carols played by the browser. To add your own licensed
-   recording, add {name:'Title',src:'music/file.mp3'} to this list. */
+/* MUSIC: MP3 files in the music/ folder */
 const songs=[
- {name:'Jingle Bells',beat:.28,n:'E4 1 E4 1 E4 2 E4 1 E4 1 E4 2 E4 1 G4 1 C4 1.5 D4 .5 E4 4 F4 1 F4 1 F4 1.5 F4 .5 F4 1 E4 1 E4 1 E4 .5 E4 .5 E4 1 D4 1 D4 1 E4 1 D4 2 G4 2'},
- {name:'We Wish You a Merry Christmas',beat:.38,n:'G3 1 C4 1 C4 .5 D4 .5 C4 .5 B3 .5 A3 1 A3 1 A3 1 D4 1 D4 .5 E4 .5 D4 .5 C4 .5 B3 1 G3 1 G3 1 E4 1 E4 .5 F4 .5 E4 .5 D4 .5 C4 1 A3 1 G3 .5 G3 .5 A3 1 D4 1 B3 1 C4 2'},
- {name:'Silent Night',beat:.55,n:'G4 1.5 A4 .5 G4 1 E4 3 G4 1.5 A4 .5 G4 1 E4 3 D5 2 D5 1 B4 3 C5 2 C5 1 G4 3'}
+ {name:'Christmas Lights',src:'music/christmas-lights.mp3'},
+ {name:'Winter Dream',src:'music/winter-dream.mp3'},
+ {name:'Cozy Christmas',src:'music/cozy-christmas.mp3'},
+ {name:'Snowfall',src:'music/snowfall.mp3'},
+ {name:'Holiday Spirit',src:'music/holiday-spirit.mp3'}
 ];
-let si=0,ac,gain,timer,playing=false,voices=[];const audio=new Audio();audio.loop=true;
-const label=t=>$('song').textContent=t||songs[si].name;label();
-function stop(){clearTimeout(timer);voices.forEach(o=>o.stop());voices=[];audio.pause()}
-function start(){
-  stop();const s=songs[si];label();
-  if(s.src){audio.src=s.src;audio.volume=+$('vol').value;audio.play().catch(()=>label('Could not load '+s.name));return}
-  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.connect(ac.destination)}
-  ac.resume();gain.gain.value=+$('vol').value;
-  const p=s.n.split(' ');let t=ac.currentTime+.1;
-  for(let i=0;i<p.length;i+=2){
-    const midi=12*(+p[i][1]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[p[i][0]],d=p[i+1]*s.beat;
-    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=440*2**((midi-69)/12);
-    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.5,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);
-    o.connect(g).connect(gain);o.start(t);o.stop(t+d);voices.push(o);t+=d;
-  }
-  timer=setTimeout(start,(t-ac.currentTime+1.5)*1000);
-}
-$('play').onclick=()=>{playing=!playing;playing?start():stop();$('play').textContent=playing?'Pause':'Play music';$('play').setAttribute('aria-pressed',playing)};
-const skip=d=>{si=(si+d+songs.length)%songs.length;playing?start():label()};
+let si=0,playing=false,fails=0;const audio=new Audio();audio.preload='none';audio.volume=.4;
+const fmt=x=>isFinite(x)?Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0'):'0:00';
+const state=on=>{playing=on;$('play').textContent=on?'Pause':'Play music';$('play').setAttribute('aria-pressed',on)};
+function progress(){const d=audio.duration||0;$('seek').value=d?audio.currentTime/d*100:0;$('seek').disabled=!d;$('now').textContent=fmt(audio.currentTime);$('dur').textContent=fmt(d)}
+function load(i){si=(i+songs.length)%songs.length;audio.src=songs[si].src;$('song').textContent='🎵 '+songs[si].name;progress()}
+function start(){state(true);audio.play().catch(e=>{if(e.name=='NotAllowedError')state(false)})}
+$('play').onclick=()=>{if(playing){state(false);audio.pause()}else{fails=0;if(audio.error)load(si);start()}};
+const skip=d=>{load(si+d);if(playing)start()};
 $('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
-$('vol').oninput=e=>{audio.volume=+e.target.value;if(gain)gain.gain.value=+e.target.value};
+audio.onended=()=>skip(1);
+audio.onplaying=()=>fails=0;
+audio.onerror=()=>{const bad=songs[si].name;if(playing&&++fails<songs.length)skip(1);else{state(false);$('song').textContent='Could not load '+bad}};
+audio.ontimeupdate=audio.onloadedmetadata=progress;
+$('seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/100*audio.duration};
+const showVol=()=>$('volText').textContent=Math.round($('vol').value*100)+'%';
+$('vol').oninput=e=>{audio.volume=+e.target.value;showVol()};
+load(0);
 const sheets=['wish','share','more'];
 const openSheet=n=>sheets.forEach(k=>{const on=k===n&&$(k+'Sheet').hidden;$(k+'Sheet').hidden=!on;$(k+'Tab').setAttribute('aria-expanded',on)});
 sheets.forEach(k=>$(k+'Tab').onclick=()=>openSheet(k));
@@ -296,12 +296,10 @@ $('quality').onchange=e=>{quality(prefs.quality=e.target.value);store.save()};
 $('day').onclick=()=>{daytime(prefs.day=!prefs.day);store.save()};
 $('calm').onclick=()=>{still(prefs.calm=!calm);store.save()};
 $('rot').addEventListener('click',()=>{prefs.rotate=controls.autoRotate;store.save()});
-let muted=false;const setVol=v=>{audio.volume=v;if(gain)gain.gain.value=v};
-$('mute').onclick=()=>{muted=!muted;setVol(muted?0:+$('vol').value);$('mute').setAttribute('aria-pressed',muted)};
-$('vol').addEventListener('input',()=>{muted=false;$('mute').setAttribute('aria-pressed',false);prefs.vol=$('vol').value;store.save()});
-['play','prev','next'].forEach(id=>$(id).addEventListener('click',()=>muted&&setVol(0)));
-setInterval(()=>muted&&setVol(0),200);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){audio.pause();ac?.suspend()}else if(playing){ac?.resume();if(audio.src)audio.play().catch(()=>{})}});
+const unmute=()=>{audio.muted=false;$('mute').setAttribute('aria-pressed',false)};
+$('mute').onclick=()=>{audio.muted=!audio.muted;$('mute').setAttribute('aria-pressed',audio.muted)};
+$('vol').addEventListener('input',()=>{unmute();prefs.vol=$('vol').value;store.save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else if(playing)start()});
 const home=()=>{camera.position.set(0,6,camera.aspect<1?25:18);controls.target.set(0,3.6,0);toast('View reset')};
 addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)||e.ctrlKey||e.metaKey||$('tour').open)return;const k=e.key.toLowerCase();
   if(k==' '){e.preventDefault();$('rot').click()}else if(k=='r')home();else if(k=='m')$('mute').click();else if(k=='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()});
@@ -331,7 +329,7 @@ let si2=0;const show=()=>{$('step').textContent=steps[si2];$('ok').textContent=s
 const tour=()=>{si2=0;show();$('tour').showModal?.()};
 $('help').onclick=tour;
 $('ok').onclick=()=>{if(++si2<4)return show();$('tour').close();prefs.seen=true;store.save()};
-if(prefs.vol){$('vol').value=prefs.vol;setVol(+prefs.vol)}
+if(prefs.vol!=null){$('vol').value=prefs.vol;audio.volume=+prefs.vol;showVol()}
 if(prefs.theme){$('theme').value=prefs.theme;theme(prefs.theme)}
 if(prefs.quality){$('quality').value=prefs.quality;quality(prefs.quality)}
 if(prefs.day)daytime(true);
